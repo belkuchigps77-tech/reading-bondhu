@@ -16,7 +16,7 @@ DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "orders.db")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 BKASH_NUMBER = os.environ.get("BKASH_NUMBER", "01925921704").strip()
 WHATSAPP_NUMBER = "01925921704"
-GEMINI_MODEL = "gemini-2.0-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 PRODUCTS = [
     {
@@ -119,7 +119,9 @@ def ask_gemini(user_message):
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        parts = data["candidates"][0]["content"]["parts"]
+        texts = [p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text")]
+        return " ".join(texts).strip() or None
     except Exception:
         return None
 
@@ -347,13 +349,14 @@ def reply(user_message, session_id="default"):
         return "কনফার্ম করতে 'হ্যাঁ' লিখুন, বাতিল করতে 'না' লিখুন।"
 
     # অন্য যেকোনো প্রশ্ন — প্রোডাক্ট সম্পর্কে Gemini / ক্যাটালগ
+    # যেকোনো ভাষায় (বাংলা / রোমান বাংলা / English) যেকোনো প্রশ্নের উত্তর দেওয়ার চেষ্টা করবে
     if prod:
         return f"{prod['name']} — ৳{prod['price']}\n{prod['desc']}\nউপাদান: {prod['material']}"
     gemini_ans = ask_gemini(text_raw)
     if gemini_ans:
         return gemini_ans
     if sess["stage"] == "idle":
-        return "আমি Reading Bondhu-র সহকারী। প্রোডাক্ট দেখতে 'প্রোডাক্ট' লিখুন, অথবা অর্ডার করতে 'অর্ডার করতে চাই' লিখুন।"
+        return "আমি Reading Bondhu-র সহকারী। প্রোডাক্ট সম্পর্কে যেকোনো প্রশ্ন করতে পারেন — দাম, রং, উপাদান, ডেলিভারি, অর্ডার।\n\n" + list_products_text()
     return "বুঝতে পারিনি, আরেকবার লিখুন। প্রোডাক্ট দেখতে 'প্রোডাক্ট' লিখুন।"
 
 if __name__ == "__main__":
