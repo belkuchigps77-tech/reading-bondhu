@@ -162,7 +162,13 @@ def cart_text(cart):
 SESSIONS = {}
 
 def new_session():
-    return {"stage": "idle", "cart": [], "name": "", "phone": "", "address": "", "zone": "", "payment": "", "trx": ""}
+    return {"stage": "idle", "cart": [], "name": "", "phone": "", "address": "", "zone": "", "payment": "", "trx": "", "last_product": ""}
+
+def get_product_by_id(pid):
+    for p in PRODUCTS:
+        if p["id"] == pid:
+            return p
+    return None
 
 def reply(user_message, session_id="default"):
     text_raw = user_message.strip()
@@ -188,6 +194,15 @@ def reply(user_message, session_id="default"):
 
     # প্রোডাক্ট সম্পর্কে তথ্য — দাম, কেমন, কী দিয়ে বানানো (বাংলা + রোমান বাংলা + English)
     prod = find_product(text)
+    if prod:
+        sess["last_product"] = prod["id"]
+    # "এটার দাম কত?" — আগের প্রোডাক্টটাই বোঝায়
+    this_words = ["এটার", "এটা", "এইটা", "etar", "eta", "eitar", "ei ta", "this one", "its ", "it "]
+    if not prod and (any(w in text for w in this_words) or any(w in text_low for w in this_words)):
+        if sess.get("last_product"):
+            prod = get_product_by_id(sess["last_product"])
+        elif any(w in text for w in ["দাম", "কত"]) or any(w in text_low for w in ["dam", "koto", "price"]):
+            return "কোনটার দাম জানতে চান? প্রোডাক্টের নামটা লিখুন, যেমন 'স্ট্রবেরি কিচেইন'।\n\n" + list_products_text()
     qty = parse_qty(text)
     info_words = [
         "কেমন", "তথ্য", "বিবরণ", "বিস্তারিত", "কী দিয়ে", "কি দিয়ে", "উপাদান", "দাম কত", "কত টাকা", "ছবি",
