@@ -89,6 +89,36 @@ check("কোনটার" in r, "প্রসঙ্গ ছাড়া এট�
 # ১১. যেকোনো প্রশ্ন — রোমান বাংলায় ফ্রি-ফর্ম প্রশ্নেও উত্তর দেবে (Gemini না থাকলে লিস্ট দেবে)
 r = reply("delivery koto?", "t10")
 print("ফ্রি-ফর্ম:", r)
-check("৪৫" in r or "৭০" in r, "ফ্রি-ফর্ম প্রশ্নেও প্রোডাক্ট/ডেলিভারি তথ্য দেয়")
+check("৭০" in r and "১০০" in r, "ফ্রি-ফর্ম প্রশ্নেও প্রোডাক্ট/ডেলিভারি তথ্য দেয়")
+
+# ১২. অ্যাডভান্সড বোঝাপড়া — অনেক রকম লেখা
+adv = [
+    ("delivery koto din lagbe?", "t11", "৭০"),
+    ("Delivery charge koto?", "t12", "৭০"),
+    ("payment kivabe korbo?", "t13", "bKash"),
+    ("bkash number koto?", "t14", "01925921704"),
+    ("minimum order koto pis?", "t15", "৪ পিস"),
+    ("kivabe order korbo?", "t16", "স্ট্রবেরি"),
+    ("dam koto?", "t17", "৪৫"),
+    ("sob gulor dam koto?", "t18", "৪৫"),
+    ("strawberry ta kemon dekhte?", "t19", "স্ট্রবেরি"),
+    ("angur charm ta ki diye banano?", "t20", "আঙুর"),
+    ("golapi ful ta kemon?", "t21", "গোলাপি"),
+    ("What is the delivery charge?", "t22", "৭০"),
+    ("How can I order?", "t23", "স্ট্রবেরি"),
+    ("eta kemon?", "t24", "প্রোডাক্ট"),
+    ("ful gula dekhaw", "t25", "গোলাপি"),
+    ("whatsapp number koto?", "t26", "01925921704"),
+    ("dhonnobad", "t27", "ধন্যবাদ"),
+]
+for msg, sid, expect in adv:
+    r = reply(msg, sid)
+    print(f"ADV [{msg}] -> {r[:120]}")
+    check(expect in r, f"বোঝে: {msg}")
+
+# ১৩. রোমান সংখ্যায় অর্ডার — "strawberry duita chai" কার্টে যোগ হয়
+r = reply("strawberry duita chai", "t28")
+print("রোমান সংখ্যা অর্ডার:", r)
+check("স্ট্রবেরি" in r and "2" in r, "রোমান সংখ্যায় অর্ডার হয়")
 
 print("\nসব টেস্ট পাস হয়েছে।")
