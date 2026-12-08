@@ -23,7 +23,7 @@ PRODUCTS = [
         "id": "strawberry",
         "name": "স্ট্রবেরি পুঁতির কিচেইন",
         "price": 45,
-        "keywords": ["স্ট্রবেরি", "strawberry"],
+        "keywords": ["স্ট্রবেরি", "strawberry", "strawbery"],
         "desc": "লাল পুঁতি দিয়ে বোনা মিষ্টি স্ট্রবেরি, সবুজ পাতা সহ।",
         "material": "লাল পুঁতি + সবুজ পাতা",
     },
@@ -31,7 +31,7 @@ PRODUCTS = [
         "id": "grape",
         "name": "সবুজ আঙুর গুচ্ছ চার্ম",
         "price": 45,
-        "keywords": ["আঙুর", "grape", "সবুজ আঙুর"],
+        "keywords": ["আঙুর", "grape", "সবুজ আঙুর", "angur", "aangur"],
         "desc": "স্বচ্ছ সবুজ পুঁতি দিয়ে বানানো ঝকঝকে আঙুরের গুচ্ছ।",
         "material": "স্বচ্ছ সবুজ পুঁতি",
     },
@@ -39,7 +39,7 @@ PRODUCTS = [
         "id": "pink-flower",
         "name": "গোলাপি উলের ফুল কিচেইন",
         "price": 45,
-        "keywords": ["গোলাপি", "pink", "গোলাপি ফুল"],
+        "keywords": ["গোলাপি", "pink", "গোলাপি ফুল", "golapi", "gulapi"],
         "desc": "উলের সুতা দিয়ে বোনা ফুল, মাঝখানে ঝকঝকে ধাতব বল।",
         "material": "গোলাপি উলের সুতা + ধাতব বল",
     },
@@ -47,7 +47,7 @@ PRODUCTS = [
         "id": "star-pearl",
         "name": "তারা মুক্তার কিচেইন",
         "price": 45,
-        "keywords": ["তারা", "মুক্তা", "star", "pearl"],
+        "keywords": ["তারা", "মুক্তা", "star", "pearl", "tara", "mukta", "mukto"],
         "desc": "সাদা মুক্তা আর লাল পুঁতির তারা, সোনালি রিং সহ।",
         "material": "সাদা মুক্তা + লাল পুঁতি + সোনালি রিং",
     },
@@ -55,7 +55,7 @@ PRODUCTS = [
         "id": "purple-flower",
         "name": "বেগুনি উলের ফুল চার্ম",
         "price": 45,
-        "keywords": ["বেগুনি", "purple", "বেগুনি ফুল"],
+        "keywords": ["বেগুনি", "purple", "বেগুনি ফুল", "beguni"],
         "desc": "বেগুনি উলের ফুল, লম্বা ঝুলন্ত সুতার ডিজাইন।",
         "material": "বেগুনি উলের সুতা",
     },
@@ -79,9 +79,10 @@ def list_products_text():
     return "\n".join(lines)
 
 def find_product(text):
+    low = text.lower()
     for p in PRODUCTS:
         for kw in p["keywords"]:
-            if kw in text:
+            if kw.lower() in low:
                 return p
     return None
 
@@ -166,10 +167,18 @@ def new_session():
 def reply(user_message, session_id="default"):
     text_raw = user_message.strip()
     text = bn_to_en(text_raw)
+    text_low = text.lower()
     sess = SESSIONS.setdefault(session_id, new_session())
 
-    # প্রোডাক্ট লিস্ট চাইলে — যেকোনো অবস্থায়
-    if any(w in text for w in ["কী কী আছে", "কি কি আছে", "প্রোডাক্ট", "লিস্ট", "তালিকা", "সবগুলো দেখাও", "ক্যাটালগ"]):
+    # প্রোডাক্ট লিস্ট চাইলে — যেকোনো অবস্থায় (বাংলা + রোমান বাংলা + English)
+    list_words = [
+        "কী কী আছে", "কি কি আছে", "প্রোডাক্ট", "লিস্ট", "তালিকা", "সবগুলো দেখাও", "ক্যাটালগ",
+        "কি আছে", "কী আছে", "কি কি", "কী কী",
+        "ki ki product", "kiki product", "ki product", "product ache", "product ase",
+        "tomar kache", "tumar kache", "ki ki ache", "ki ache", "kache ki",
+        "what products", "show products", "product list", "all products", "ki ki ase",
+    ]
+    if any(w in text for w in list_words) or any(w in text_low for w in list_words) or text_low.strip() in ("product", "products"):
         return list_products_text()
 
     # সালাম / শুরু
@@ -177,18 +186,26 @@ def reply(user_message, session_id="default"):
         sess["stage"] = "choosing"
         return "আসসালামু আলাইকুম! Reading Bondhu-তে স্বাগতম।\n\n" + list_products_text()
 
-    # প্রোডাক্ট সম্পর্কে তথ্য — দাম, কেমন, কী দিয়ে বানানো
+    # প্রোডাক্ট সম্পর্কে তথ্য — দাম, কেমন, কী দিয়ে বানানো (বাংলা + রোমান বাংলা + English)
     prod = find_product(text)
     qty = parse_qty(text)
-    info_words = ["কেমন", "তথ্য", "বিবরণ", "কী দিয়ে", "কি দিয়ে", "উপাদান", "দাম কত", "কত টাকা", "ছবি"]
-    if prod and sess["stage"] in ("idle", "choosing") and qty is None and any(w in text for w in info_words):
+    info_words = [
+        "কেমন", "তথ্য", "বিবরণ", "বিস্তারিত", "কী দিয়ে", "কি দিয়ে", "উপাদান", "দাম কত", "কত টাকা", "ছবি",
+        "দাম", "কত", "রং", "রঙ",
+        "kemon", "kemom", "dam", "koto", "price", "details", "detail", "bistarito",
+        "info", "information", "material", "colour", "color", "rong", "rang", "dekhte", "kiser", "kivabe",
+    ]
+    is_info = ("?" in text_raw) or any(w in text for w in info_words) or any(w in text_low for w in info_words)
+    order_words = ["চাই", "অর্ডার", "কিনতে", "দাও", "দিন", "chai", "order", "kinbo", "daw", "dao", "lagbe", "nibo", "nite"]
+    is_order = any(w in text for w in order_words) or any(w in text_low for w in order_words)
+    if prod and sess["stage"] in ("idle", "choosing") and is_info and not (is_order and qty is not None):
         gemini_ans = ask_gemini(text_raw)
         if gemini_ans:
             return gemini_ans
         return f"{prod['name']} — ৳{prod['price']}\n{prod['desc']}\nউপাদান: {prod['material']}\nমিনিমাম অর্ডার {MIN_QTY} পিস। অর্ডার করতে লিখুন, যেমন: '{prod['name']} ২টা চাই'"
 
-    # প্রোডাক্ট + সংখ্যা দিলে কার্টে যোগ
-    if prod and sess["stage"] in ("idle", "choosing"):
+    # প্রোডাক্ট + অর্ডারের ইচ্ছা / সংখ্যা দিলে কার্টে যোগ — শুধু নাম বললেই কার্টে যোগ হবে না
+    if prod and sess["stage"] in ("idle", "choosing") and (is_order or qty is not None):
         q = qty if qty else 1
         # কার্টে থাকলে সংখ্যা বাড়াও
         found = False
