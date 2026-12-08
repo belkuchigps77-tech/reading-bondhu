@@ -5,6 +5,7 @@ Reading Bondhu — হ্যান্ডমেড ক্রাফট শপ AI �
 পেমেন্ট: ক্যাশ অন ডেলিভারি + bKash — দুটোই আছে।
 প্রোডাক্ট সম্পর্কে যেকোনো তথ্য চ্যাটেই জানতে পারবে।
 """
+import difflib
 import json
 import os
 import re
@@ -79,11 +80,70 @@ def list_products_text():
     return "\n".join(lines)
 
 def find_product(text):
+    # যেটা লেখায় আগে এসেছে সেটাই নাও — "strawberry na, angur chai" হলে আঙুর
     low = text.lower()
+    best = None
+    best_pos = None
     for p in PRODUCTS:
         for kw in p["keywords"]:
-            if kw.lower() in low:
-                return p
+            pos = low.find(kw.lower())
+            if pos != -1 and (best_pos is None or pos < best_pos):
+                best = p
+                best_pos = pos
+    if best:
+        return best
+    # বানান ভুল হলেও বোঝো — fuzzy match (সাধারণ শব্দ যেমন etar বাদ দিয়ে)
+    tokens = re.findall(r"[a-z]+", low)
+    stop = {"etar", "eta", "eitar", "dam", "koto", "ta", "tar", "oita", "eita", "ar", "ki", "kemon"}
+    for tok in tokens:
+        if tok in stop or len(tok) < 4:
+            continue
+        for p in PRODUCTS:
+            for kw in p["keywords"]:
+                if kw.isascii() and difflib.SequenceMatcher(None, tok, kw.lower()).ratio() >= 0.8:
+                    return p
+    return None
+
+def find_all_products(text):
+    """লেখায় থাকা সব প্রোডাক্ট, লেখার ক্রমে — প্রতিটার পাশের সংখ্যাসহ।"""
+    low = text.lower()
+    found = []
+    for p in PRODUCTS:
+        for kw in p["keywords"]:
+            pos = low.find(kw.lower())
+            if pos != -1:
+                # "strawberry na, angur chai" — 'na'-র আগেরটা বাদ
+                after_kw = low[pos + len(kw):pos + len(kw) + 6]
+                if re.search(r"\bna\b", after_kw):
+                    break
+                # সংখ্যাটা প্রোডাক্টের আগে ("4ta strawberry") বা পরে ("strawberry 4ta") থাকতে পারে
+                seg_after = low[pos:pos + 40]
+                seg_before = low[max(0, pos - 20):pos]
+                q = parse_qty(seg_after) or parse_qty(seg_before)
+                found.append((pos, p, q))
+                break
+    found.sort(key=lambda x: x[0])
+    # একই প্রোডাক্ট দুবার এলে একবারই রাখো
+    seen = set()
+    out = []
+    for _, p, q in found:
+        if p["id"] not in seen:
+            seen.add(p["id"])
+            out.append((p, q))
+    return out
+
+ORDINALS = [
+    (["prothom", "প্রথম", "1st", "1 number", "first"], 0),
+    (["ditiyo", "দ্বিতীয়", "2nd", "2 number", "second"], 1),
+    (["tritiyo", "তৃতীয়", "3rd", "3 number", "third"], 2),
+    (["choturtho", "চতুর্থ", "4th", "4 number", "fourth"], 3),
+    (["panchom", "পঞ্চম", "5th", "5 number", "fifth", "sesher", "শেষের"], 4),
+]
+
+def ordinal_product(low):
+    for words, idx in ORDINALS:
+        if any(w in low for w in words):
+            return PRODUCTS[idx]
     return None
 
 def parse_qty(text):
@@ -225,6 +285,15 @@ def answer_general(low, prod):
         return "আপনাকেও ধন্যবাদ! আর কিছু জানতে চাইলে লিখুন।"
     if _has(low, "bye", "allah hafez", "আল্লাহ হাফেজ", "valo thakben"):
         return "আল্লাহ হাফেজ! আবার আসবেন।"
+    # তুমি কে / কেমন আছো
+    if _has(low, "tumi ke", "tomar nam ki", "tumar nam ki", "who are you", "kemon acho", "kemon achen", "তুমি কে", "তোমার নাম কি"):
+        return "আমি Reading Bondhu-র সহকারী। প্রোডাক্ট সম্পর্কে যেকোনো প্রশ্ন করতে পারেন, অর্ডারও করতে পারবেন।"
+    # কোনটা ভালো / সুন্দর — সুপারিশ
+    if _has(low, "kon ta valo", "konta valo", "kon ta sundor", "konta sundor", "sobcheye valo", "sobcheye sundor", "best konta", "which is best", "konta nibo", "konta kinbo"):
+        return (
+            "সবগুলোই হ্যান্ডমেড আর ৳৪৫ করে, কোনটা বেশি সুন্দর সেটা পছন্দের ব্যাপার।\n"
+            "অনেকেই প্রথমে স্ট্রবেরি পুঁতির কিচেইনটা নেন।\n\n" + list_products_text()
+        )
     # দাম — প্রোডাক্টসহ
     if prod and _has(low, "dam", "price", "koto", "taka", "rate", "cost", "দাম", "কত", "daam", "kotho"):
         return f"{prod['name']} — ৳{prod['price']}\n{prod['desc']}\nউপাদান: {prod['material']}\nমিনিমাম অর্ডার {MIN_QTY} পিস।"
@@ -253,7 +322,7 @@ def reply(user_message, session_id="default"):
         "tomar kache", "tumar kache", "ki ki ache", "ki ache", "kache ki",
         "what products", "show products", "product list", "all products", "ki ki ase",
     ]
-    if any(w in text for w in list_words) or any(w in text_low for w in list_words) or text_low.strip() in ("product", "products"):
+    if "cart" not in text_low and (any(w in text for w in list_words) or any(w in text_low for w in list_words) or text_low.strip() in ("product", "products")):
         return list_products_text()
 
     # সালাম / শুরু
@@ -272,7 +341,56 @@ def reply(user_message, session_id="default"):
             prod = get_product_by_id(sess["last_product"])
         elif any(w in text for w in ["দাম", "কত"]) or any(w in text_low for w in ["dam", "koto", "price"]):
             return "কোনটার দাম জানতে চান? প্রোডাক্টের নামটা লিখুন, যেমন 'স্ট্রবেরি কিচেইন'।\n\n" + list_products_text()
+    # ক্রমিক উল্লেখ — "প্রথমটা", "দ্বিতীয়টা", "2nd ta"
+    if not prod:
+        prod = ordinal_product(_norm(text_raw))
+        if prod:
+            sess["last_product"] = prod["id"]
     qty = parse_qty(text)
+    # মোট হিসাব — "4ta nile koto hobe?", "mot koto?"
+    if sess["stage"] in ("idle", "choosing") and _has(_norm(text_raw), "koto hobe", "mot koto", "total koto", "koto taka hobe", "koto lagbe", "koto porbe"):
+        items = find_all_products(text)
+        if not items and prod:
+            items = [(prod, qty)]
+        if not items and sess["cart"]:
+            items = [(get_product_by_id(i["id"]), i["qty"]) for i in sess["cart"]]
+        if items:
+            total = sum((q or 1) * PRICE for _, q in items)
+            lines = [f"- {p['name']} x {q or 1} = ৳{(q or 1) * PRICE}" for p, q in items]
+            return (
+                "হিসাব:\n" + "\n".join(lines) +
+                f"\nপ্রোডাক্ট মোট: ৳{total}\n"
+                f"ডেলিভারি: ঢাকার ভেতর ৳৭০, বাইরে ৳১০০\n"
+                f"সর্বমোট: ঢাকার ভেতর ৳{total + 70}, বাইরে ৳{total + 100}"
+            )
+    # কার্ট দেখা / খালি করা / একটা বাদ দেওয়া
+    if sess["stage"] in ("idle", "choosing"):
+        low_n = _norm(text_raw)
+        if _has(low_n, "cart dekhao", "cart e ki ache", "cart ki ache", "show cart", "amar cart", "cart ta dekhao"):
+            if not sess["cart"]:
+                return "কার্ট এখন খালি। প্রোডাক্টের নাম লিখে যোগ করুন।\n\n" + list_products_text()
+            return f"আপনার কার্ট:\n{cart_text(sess['cart'])}\n\nশেষ করতে 'শেষ' লিখুন।"
+        if _has(low_n, "cart khali", "cart clear", "cart khali koro", "sob bad dao", "cancel order"):
+            sess["cart"] = []
+            return "কার্ট খালি করে দিলাম। নতুন করে অর্ডার করতে প্রোডাক্টের নাম লিখুন।"
+        if prod and _has(low_n, "bad dao", "bad daw", "remove", "sorai dao", "lagbe na"):
+            sess["cart"] = [i for i in sess["cart"] if i["id"] != prod["id"]]
+            if not sess["cart"]:
+                return f"{prod['name']} বাদ দিলাম। কার্ট এখন খালি।"
+            return f"{prod['name']} বাদ দিলাম।\n\nআপনার কার্ট:\n{cart_text(sess['cart'])}"
+    # অর্ডার স্ট্যাটাস — "RB-1001 er status ki?"
+    m_status = re.search(r"rb[-\s]?(\d+)", _norm(text_raw))
+    if m_status:
+        try:
+            init_db()
+            conn = sqlite3.connect(DB_PATH)
+            row = conn.execute("SELECT order_id, status, grand_total FROM orders WHERE order_id = ?", (f"RB-{m_status.group(1)}",)).fetchone()
+            conn.close()
+            if row:
+                return f"অর্ডার {row[0]} — স্ট্যাটাস: {row[1]}। সর্বমোট ছিল ৳{row[2]}।"
+            return f"অর্ডার RB-{m_status.group(1)} খুঁজে পেলাম না। অর্ডার নম্বরটা ঠিক আছে কি?"
+        except Exception:
+            pass
     # অ্যাডভান্সড বোঝাপড়া — যেকোনো ভাষায় লেখা সাধারণ প্রশ্ন, Gemini ছাড়াই
     if sess["stage"] in ("idle", "choosing"):
         gen = answer_general(_norm(text_raw), prod)
@@ -294,20 +412,25 @@ def reply(user_message, session_id="default"):
         return f"{prod['name']} — ৳{prod['price']}\n{prod['desc']}\nউপাদান: {prod['material']}\nমিনিমাম অর্ডার {MIN_QTY} পিস। অর্ডার করতে লিখুন, যেমন: '{prod['name']} ২টা চাই'"
 
     # প্রোডাক্ট + অর্ডারের ইচ্ছা / সংখ্যা দিলে কার্টে যোগ — শুধু নাম বললেই কার্টে যোগ হবে না
+    # এক মেসেজে একাধিক প্রোডাক্টও যোগ হবে — "strawberry 2ta ar angur 2ta chai"
     if prod and sess["stage"] in ("idle", "choosing") and (is_order or qty is not None):
-        q = qty if qty else 1
-        # কার্টে থাকলে সংখ্যা বাড়াও
-        found = False
-        for item in sess["cart"]:
-            if item["id"] == prod["id"]:
-                item["qty"] += q
-                found = True
-        if not found:
-            sess["cart"].append({"id": prod["id"], "name": prod["name"], "qty": q})
+        multi = find_all_products(text)
+        to_add = multi if multi else [(prod, qty)]
+        added = []
+        for p, q in to_add:
+            qq = q if q else 1
+            found = False
+            for item in sess["cart"]:
+                if item["id"] == p["id"]:
+                    item["qty"] += qq
+                    found = True
+            if not found:
+                sess["cart"].append({"id": p["id"], "name": p["name"], "qty": qq})
+            added.append(f"{p['name']} {qq}টা")
         sess["stage"] = "choosing"
         total_qty = sum(i["qty"] for i in sess["cart"])
         return (
-            f"ঠিক আছে, {prod['name']} {q}টা যোগ করলাম।\n\n"
+            f"ঠিক আছে, {', '.join(added)} যোগ করলাম।\n\n"
             f"আপনার কার্ট:\n{cart_text(sess['cart'])}\nমোট {total_qty} পিস।\n\n"
             "আরও কিছু নিতে চাইলে প্রোডাক্টের নাম লিখুন। শেষ করতে 'শেষ' লিখুন।"
         )

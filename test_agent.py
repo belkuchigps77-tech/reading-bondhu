@@ -121,4 +121,47 @@ r = reply("strawberry duita chai", "t28")
 print("রোমান সংখ্যা অর্ডার:", r)
 check("স্ট্রবেরি" in r and "2" in r, "রোমান সংখ্যায় অর্ডার হয়")
 
+# ১৪. আরও অ্যাডভান্সড — বানান ভুল, ক্রমিক, মোট হিসাব, একসাথে দুটো, কার্ট, স্ট্যাটাস
+adv2 = [
+    ("strobari tar dam koto?", "u1", "স্ট্রবেরি"),
+    ("prothom tar dam koto?", "u2", "স্ট্রবেরি"),
+    ("ditiyo ta kemon?", "u3", "আঙুর"),
+    ("4ta strawberry nile koto hobe?", "u4", "180"),
+    ("2ta strawberry ar 2ta angur nile mot koto?", "u5", "180"),
+    ("tumi ke?", "u6", "Reading Bondhu"),
+    ("kon ta valo?", "u7", "স্ট্রবেরি"),
+    ("kemon acho?", "u8", "সহকারী"),
+    ("strawberry na, angur chai", "u9", "আঙুর"),
+]
+for msg, sid, expect in adv2:
+    r = reply(msg, sid)
+    print(f"ADV2 [{msg}] -> {r[:140]}")
+    check(expect in r, f"আরও অ্যাডভান্সড বোঝে: {msg}")
+
+# এক মেসেজে দুটো প্রোডাক্ট অর্ডার
+s = "u10"
+r = reply("strawberry 2ta ar angur 2ta chai", s)
+print("দুটো অর্ডার:", r)
+check("স্ট্রবেরি" in r and "আঙুর" in r and "4 পিস" in r, "এক মেসেজে দুটো প্রোডাক্ট অর্ডার হয়")
+
+# কার্ট দেখা
+r = reply("cart e ki ache?", s)
+print("কার্ট দেখা:", r)
+check("আপনার কার্ট" in r and "স্ট্রবেরি" in r and "আঙুর" in r, "কার্ট দেখায়")
+
+# "না" দিয়ে বাতিল — শুধু আঙুরই যোগ হবে, স্ট্রবেরি নয়
+r = reply("strawberry na, angur chai", "u12")
+print("না দিয়ে অর্ডার:", r)
+check("আঙুর" in r and "স্ট্রবেরি" not in r.split("আপনার কার্ট")[0], "না বললে ওই প্রোডাক্ট যোগ হয় না")
+
+# একটা বাদ দেওয়া
+r = reply("angur ta bad dao", s)
+print("বাদ দেওয়া:", r)
+check("আঙুর" in r and "বাদ দিলাম" in r, "কার্ট থেকে একটা বাদ দেয়")
+
+# অর্ডার স্ট্যাটাস — আগের অর্ডার RB-1001
+r = reply("RB-1001 er status ki?", "u11")
+print("স্ট্যাটাস:", r)
+check("RB-1001" in r, "অর্ডার স্ট্যাটাস দেখায়")
+
 print("\nসব টেস্ট পাস হয়েছে।")
